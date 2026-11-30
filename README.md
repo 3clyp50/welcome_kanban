@@ -16,6 +16,8 @@ Choose **No project** or an Agent Zero project from the board selector. Each pro
 
 Use **Dismiss Kanban** to hide the board from Welcome. **Show all dismissed** brings it back.
 
+In **Attachments**, paste Agent Zero file paths or choose **Add files** to upload files when you save. The card keeps the paths and includes them in its brief.
+
 ## Work cards with Agent Zero
 
 - Open **Kanban settings** and select a scope. Choose the orchestrator profile and preset, and optionally choose defaults for separate workers. **Inherit** follows Agent Zero’s scoped model settings when the chat has no explicit preset. Project settings can override the global defaults.

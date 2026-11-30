@@ -24,6 +24,22 @@ def test_move_preserves_metadata_and_rejects_stale_edits():
     assert board.list_tasks() == [moved]
 
 
+def test_attachment_paths_survive_moves_and_partial_edits():
+    path = "/a0/usr/workdir/Reference notes.md"
+    original = board.save_task({"title": "Read the notes", "attachments": [path, path]})
+    moved = board.save_task({
+        "id": original["id"], "revision": original["revision"], "status": "done",
+    }, move=True)
+    assert moved["attachments"] == [path]
+    edited = board.save_task({key: value for key, value in moved.items() if key != "attachments"})
+    assert edited["attachments"] == [path]
+    with pytest.raises(ValueError, match="absolute Agent Zero"):
+        board.save_task({**edited, "attachments": ["relative/path"]})
+    assert board.list_tasks() == [edited]
+    cleared = board.save_task({**edited, "attachments": []})
+    assert cleared["attachments"] == []
+
+
 def test_archive_round_trip_and_duplicate_import(tmp_path, monkeypatch):
     original = board.save_task({"title": "Carry over", "status": "running"})
     archive = transfer.export_tasks().getvalue()

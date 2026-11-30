@@ -217,6 +217,27 @@
               <fieldset class="wkb-dialog-fields" :disabled="board.busy">
                 <label>Title <input required maxlength="500" autofocus x-model="board.draft.title"></label>
                 <label>Description <textarea rows="4" maxlength="16000" x-model="board.draft.body"></textarea></label>
+                <div class="wkb-attachments">
+                  <label>Attachments
+                    <textarea rows="2" x-model="board.attachmentPaths"
+                              placeholder="Agent Zero file paths, one per line"></textarea>
+                  </label>
+                  <button type="button" class="wkb-button wkb-secondary" @click="$refs.attachmentPicker.click()">
+                    <x-icon name="attach_file" aria-hidden="true"></x-icon>Add files
+                  </button>
+                  <input type="file" hidden multiple x-ref="attachmentPicker" @change="board.addAttachments($event.target)">
+                  <ul x-show="board.pendingAttachments.length">
+                    <template x-for="(attachment, index) in board.pendingAttachments" :key="attachment.name">
+                      <li>
+                        <span x-text="attachment.file.name"></span>
+                        <button type="button" class="wkb-button" :aria-label="'Remove ' + attachment.file.name"
+                                @click="board.pendingAttachments.splice(index, 1)">
+                          <x-icon name="close" aria-hidden="true"></x-icon>
+                        </button>
+                      </li>
+                    </template>
+                  </ul>
+                </div>
                 <div class="wkb-dialog-row">
                   <label>List
                     <select x-model="board.draft.status">

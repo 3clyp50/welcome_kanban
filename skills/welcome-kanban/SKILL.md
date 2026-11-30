@@ -26,6 +26,9 @@ metadata:
             assignee: {type: string}
             priority: {type: integer}
             profile: {type: string}
+            attachments:
+              type: array
+              items: {type: string, description: "An absolute path to a file in Agent Zero"}
 ---
 
 # Work a Kanban card
@@ -41,4 +44,4 @@ Use `create` with a `task` containing the title and description. Use `edit` with
 
 ## Portable briefs
 
-The board can export its cards as ordinary Markdown. Each card carries a title, ID, board, list, optional assignee or worker profile, and description. When handing a brief to another assistant, include the acceptance criteria and relevant project paths in the description. An assistant without the Agent Zero tool can work from the brief and return a handoff under the card ID for the orchestrator to record.
+The board can export its cards as ordinary Markdown. Each card carries a title, ID, board, list, optional assignee or worker profile, description, and any attachment paths. Use your usual file tools to read attachments. An assistant with access to the referenced files can work from the brief and return a handoff under the card ID for the orchestrator to record.

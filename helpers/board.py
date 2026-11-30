@@ -1,4 +1,5 @@
 from contextlib import closing, contextmanager
+import json
 from pathlib import Path
 import re
 import secrets
@@ -18,6 +19,7 @@ BUILTIN_LISTS = {
 STATUS_GROUP = {"scheduled": "todo", "ready": "todo", "review": "running"}
 STARTER_STATUSES = {"todo", "done"}
 MAX_TASKS = 1000
+MAX_ATTACHMENTS = 20
 TASK_FIELDS = "id, title, body, assignee, status, priority, created_at, completed_at"
 TASK_SCHEMA = """
     id TEXT PRIMARY KEY NOT NULL,
@@ -29,6 +31,11 @@ TASK_SCHEMA = """
     created_at INTEGER NOT NULL,
     completed_at INTEGER
 """
+CARD_QUERY = (
+    "SELECT tasks.*, card_settings.profile, card_attachments.paths AS attachments FROM tasks "
+    "LEFT JOIN card_settings ON card_settings.task_id = tasks.id "
+    "LEFT JOIN card_attachments ON card_attachments.task_id = tasks.id"
+)
 
 
 class Conflict(Exception):
@@ -53,6 +60,7 @@ def board_connection(project=None):
             "CREATE TABLE IF NOT EXISTS card_settings (task_id TEXT PRIMARY KEY, profile TEXT, "
             "job_id TEXT)"
         )
+        conn.execute("CREATE TABLE IF NOT EXISTS card_attachments (task_id TEXT PRIMARY KEY, paths TEXT NOT NULL)")
         if conn.execute("SELECT 1 FROM lists LIMIT 1").fetchone() is None:
             conn.execute("BEGIN IMMEDIATE")
             if conn.execute("SELECT 1 FROM lists LIMIT 1").fetchone() is None:
@@ -89,11 +97,12 @@ def _lists(conn):
     ]
 
 
+def _card(row):
+    return {**dict(row), "attachments": json.loads(row["attachments"] or "[]")}
+
+
 def _tasks(conn):
-    return [dict(row) for row in conn.execute(
-        "SELECT tasks.*, card_settings.profile FROM tasks LEFT JOIN card_settings ON task_id = id "
-        "ORDER BY priority DESC, created_at DESC, id"
-    )]
+    return [_card(row) for row in conn.execute(f"{CARD_QUERY} ORDER BY priority DESC, created_at DESC, id")]
 
 
 def list_tasks(project=None):
@@ -189,13 +198,10 @@ def task_values(data, *, lists=()):
 
 
 def _saved_task(conn, identifier):
-    row = conn.execute(
-        "SELECT tasks.*, card_settings.profile FROM tasks LEFT JOIN card_settings ON task_id = id WHERE id = ?",
-        (identifier,),
-    ).fetchone()
+    row = conn.execute(f"{CARD_QUERY} WHERE id = ?", (identifier,)).fetchone()
     if row is None:
         raise ValueError("Card not found on this board.")
-    return dict(row)
+    return _card(row)
 
 
 def get_card(project, identifier):
@@ -228,6 +234,20 @@ def _set_profile(conn, identifier, data):
         )
 
 
+def _set_attachments(conn, identifier, paths):
+    if not isinstance(paths, list) or len(paths) > MAX_ATTACHMENTS:
+        raise ValueError(f"Supply up to {MAX_ATTACHMENTS} attachment paths.")
+    for path in paths:
+        clean_text(path, "Attachment path", 4096, required=True, trim=False)
+        if not path.startswith("/") or re.search(r"[\x00-\x1f\x7f]", path):
+            raise ValueError("Use an absolute Agent Zero file path for each attachment.")
+    conn.execute(
+        "INSERT INTO card_attachments (task_id, paths) VALUES (?, ?) "
+        "ON CONFLICT(task_id) DO UPDATE SET paths = excluded.paths",
+        (identifier, json.dumps(list(dict.fromkeys(paths)), ensure_ascii=False)),
+    )
+
+
 def save_task(data, *, move=False, project=None):
     if not isinstance(data, dict):
         raise ValueError("Invalid task.")
@@ -245,6 +265,8 @@ def save_task(data, *, move=False, project=None):
             )
             _ensure_builtin_lists(conn, [status])
             _set_profile(conn, identifier, data)
+            if "attachments" in data:
+                _set_attachments(conn, identifier, data["attachments"])
             return _saved_task(conn, identifier)
 
     identifier = task_id(data.get("id"))
@@ -272,6 +294,8 @@ def save_task(data, *, move=False, project=None):
         _ensure_builtin_lists(conn, [status])
         if not move:
             _set_profile(conn, identifier, data)
+            if "attachments" in data:
+                _set_attachments(conn, identifier, data["attachments"])
         return _saved_task(conn, identifier)
 
 

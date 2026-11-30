@@ -16,13 +16,17 @@ def boards(tmp_path, monkeypatch):
 
 def test_project_scopes_and_portable_briefs(boards):
     personal = board.save_task({"title": "Personal card"})
-    card = board.save_task({"title": "Project card", "body": "Describe the output.", "profile": "editor"}, project="one")
+    path = "/a0/usr/projects/one/Reference notes.md"
+    card = board.save_task({
+        "title": "Project card", "body": "Describe the output.", "profile": "editor", "attachments": [path],
+    }, project="one")
     board.change_list({"label": "Ideas"}, project="one")
     assert board.list_tasks() == [personal]
     assert board.list_tasks("two") == []
     assert [lane["label"] for lane in board.read_board("one")["lists"]] == ["To do", "Done", "Ideas"]
     result = workflow.markdown_board(board.read_board("one"), "one")
     assert card["id"] in result and "Describe the output." in result and "Personal card" not in result
+    assert path in result and path in workflow.chat_prompt(card, "one")
     assert transfer.import_tasks(io.BytesIO(transfer.export_tasks("one").getvalue()), "two")["imported"] == 1
     assert board.list_tasks("two")[0]["profile"] == "editor"
 
@@ -142,7 +146,10 @@ def test_worker_reads_the_linked_card_and_creates_a_fresh_chat(boards, monkeypat
     from threading import Event
 
     project = "one"
-    card = board.save_task({"title": "Separate task", "body": "Include evidence."}, project=project)
+    path = "/a0/usr/projects/one/evidence.md"
+    card = board.save_task({
+        "title": "Separate task", "body": "Include evidence.", "attachments": [path],
+    }, project=project)
     board.link_job(project, card["id"], card["revision"], "job-for-card")
     task = SimpleNamespace(
         uuid="job-for-card", prompt=card["id"], context_id="worker-chat",
@@ -177,6 +184,7 @@ def test_worker_reads_the_linked_card_and_creates_a_fresh_chat(boards, monkeypat
         "chat_model_override": {"preset_name": "Small"},
     })
     assert "Include evidence." in calls[1] and card["id"] in calls[1]
+    assert path in calls[1]
     task.plan.in_progress = False
     with pytest.raises(ValueError, match="Arm this card"):
         workflow.run_worker(task, Event())

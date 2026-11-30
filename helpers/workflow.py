@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import re
 from threading import Lock
 from uuid import uuid4
 
@@ -151,6 +152,9 @@ def brief(card, project):
         lines.append(f"- Assignee: {card['assignee']}")
     if card["profile"]:
         lines.append(f"- Worker profile: {card['profile']}")
+    for path in card.get("attachments", []):
+        fence = "`" * (max((len(run) for run in re.findall(r"`+", path)), default=0) + 1)
+        lines.append(f"- Attachment: {fence} {path} {fence}")
     return "\n".join([*lines, "", card["body"] or ""]) + "\n"
 
 

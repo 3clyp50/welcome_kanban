@@ -262,6 +262,21 @@
 .wkb-dialog-footer { justify-content: flex-end; margin-top: 0.2rem; }
 .wkb-dialog label { display: grid; gap: 0.35rem; min-width: 0; font-size: 0.82rem; font-weight: 600; }
 .wkb-dialog-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+.wkb-attachments { display: grid; gap: 0.4rem; min-width: 0; justify-items: start; }
+.wkb-attachments :is(label, ul) { width: 100%; }
+.wkb-attachments ul { padding: 0; list-style: none; }
+.wkb-attachments li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding-left: 0.55rem;
+  border: 1px solid var(--wkb-edge);
+  border-radius: 0.52rem;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.wkb-attachments li + li { margin-top: 0.25rem; }
 
 .wkb :is(select, textarea, input:not([type="file"])) {
   box-sizing: border-box;

@@ -1,5 +1,6 @@
 import { createStore, getStore } from "/js/AlpineStore.js";
 import { fetchApi } from "/js/api.js";
+import { store as chatAttachments } from "/components/chat/attachments/attachmentsStore.js";
 import {
   toastFrontendError,
   toastFrontendSuccess,
@@ -7,6 +8,7 @@ import {
 
 const title = "Welcome Kanban";
 const blockId = "welcome_kanban.board";
+const maxAttachments = 20;
 const statusLabels = { ready: "Ready", scheduled: "Scheduled", review: "Review", archived: "Archived" };
 const listIcons = {
   triage: "inbox",
@@ -48,7 +50,8 @@ export const store = createStore("welcomeKanban", {
   archive: false,
   filesOpen: false,
   activeLane: null,
-  draft: { title: "", body: "", assignee: "", priority: 0, status: "" },
+  draft: { title: "", body: "", assignee: "", priority: 0, status: "", attachments: [] },
+  pendingAttachments: [],
   listDraft: { label: "", position: 0 },
   announcement: "",
   saveError: "",
@@ -213,8 +216,10 @@ export const store = createStore("welcomeKanban", {
     this.filesOpen = false;
     this.saveError = "";
     this.draft = task
-      ? { ...task, body: task.body || "", assignee: task.assignee || "", profile: task.profile || "" }
-      : { title: "", body: "", assignee: "", profile: "", priority: 0, status: initialStatus };
+      ? { ...task, body: task.body || "", assignee: task.assignee || "", profile: task.profile || "",
+          attachments: [...(task.attachments || [])] }
+      : { title: "", body: "", assignee: "", profile: "", priority: 0, status: initialStatus, attachments: [] };
+    this.pendingAttachments = [];
     this.scheduledTime = "";
     const workerPanel = dialog.querySelector(".wkb-card-work details");
     if (workerPanel) workerPanel.open = false;
@@ -236,6 +241,8 @@ export const store = createStore("welcomeKanban", {
   },
 
   restoreEditorFocus(dialog, newTask, archiveButton) {
+    if (dialog.open) return;
+    this.pendingAttachments = [];
     const id = dialog.returnValue;
     if (!id) {
       if (document.activeElement === document.body) newTask.focus();
@@ -247,12 +254,56 @@ export const store = createStore("welcomeKanban", {
     destination.focus();
   },
 
+  get attachmentPaths() {
+    return this.draft.attachments.join("\n");
+  },
+  set attachmentPaths(value) {
+    this.draft.attachments = value.split("\n");
+  },
+  addAttachments(input) {
+    const files = Array.from(input.files);
+    input.value = "";
+    if (!files.length || this.busy) return;
+    if (this.draft.attachments.filter(path => path.trim()).length + this.pendingAttachments.length + files.length > maxAttachments) {
+      toastFrontendError(`A card can have up to ${maxAttachments} attachments.`, title);
+      return;
+    }
+    const batch = Array.from(crypto.getRandomValues(new Uint32Array(4)), value => value.toString(16).padStart(8, "0")).join("");
+    this.pendingAttachments.push(...files.map((file, index) => ({file, name: `kanban-${batch}-${index}-${file.name}`})));
+  },
+  async saveAttachments() {
+    const paths = [...new Set(this.draft.attachments.filter(path => path.trim()))];
+    if (paths.length + this.pendingAttachments.length > maxAttachments) {
+      throw new Error(`A card can have up to ${maxAttachments} attachments.`);
+    }
+    if (paths.some(path => !path.startsWith("/") || path.length > 4096 || /[\x00-\x1f\x7f]/.test(path))) {
+      throw new Error("Use an absolute Agent Zero file path for each attachment.");
+    }
+    if (!this.pendingAttachments.length) return paths;
+
+    const limit = await chatAttachments.getAttachmentLimitBytes();
+    const data = new FormData();
+    for (const {file, name} of this.pendingAttachments) {
+      if (file.size > limit) throw new Error(`${file.name} exceeds the attachment size limit.`);
+      data.append("file", file, name);
+    }
+    const response = await fetchApi("/upload", {method: "POST", body: data});
+    const receipt = await response?.json().catch(() => null);
+    if (!response?.ok || receipt?.filenames?.length !== this.pendingAttachments.length) {
+      throw new Error(receipt?.error || "Could not upload the task attachments.");
+    }
+    this.draft.attachments = [...paths, ...receipt.filenames.map(name => decodeURIComponent(chatAttachments.getServerFileUrl(name)))];
+    this.pendingAttachments = [];
+    return this.draft.attachments;
+  },
+
   async write(action, task) {
     if (this.busy) return false;
     this.busy = true;
     this.announcement = "";
     try {
-      const result = await this.request({ action, task });
+      const card = action === "save" ? { ...task, attachments: await this.saveAttachments() } : task;
+      const result = await this.request({ action, task: card });
       this.tasks = [...this.tasks.filter(item => item.id !== result.task.id), result.task]
         .sort((a, b) => b.priority - a.priority || b.created_at - a.created_at || a.id.localeCompare(b.id));
       this.activeLane = this.listFor(result.task.status)?.id || this.activeLane;
@@ -278,7 +329,8 @@ export const store = createStore("welcomeKanban", {
     const current = this.tasks.find(task => task.id === this.draft.id);
     if (!current) return false;
     const keys = ["title", "body", "assignee", "status", "priority", "profile"];
-    if (keys.every(key => (current[key] ?? "") === this.draft[key])) return this.draft;
+    if (!this.pendingAttachments.length && (current.attachments || []).join("\n") === this.attachmentPaths
+        && keys.every(key => (current[key] ?? "") === this.draft[key])) return this.draft;
     const saved = await this.write("save", this.draft);
     if (saved) this.draft.revision = saved.revision;
     return saved;
