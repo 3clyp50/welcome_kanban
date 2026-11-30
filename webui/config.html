@@ -1,0 +1,99 @@
+<html>
+<head>
+  <title>Welcome Kanban settings</title>
+  <style>
+    .wkb-settings { display: grid; gap: 1rem; }
+    .wkb-settings-selects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; max-width: 40rem; }
+    .wkb-settings-profile { display: grid; gap: 0.6rem; max-width: 25rem; }
+    .wkb-settings-switch { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+    .wkb-settings input:focus-visible + .toggler { outline: 2px solid var(--color-text); outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <div class="wkb-settings" x-data="{
+      profiles: [], presets: [], profileScope: null, profileError: '',
+      async fetchProfiles(project) {
+        this.profileScope = project;
+        this.profiles = [];
+        this.profileError = '';
+        try {
+          const { request } = await import('/plugins/welcome_kanban/webui/board-store.js');
+          const { profiles, presets } = await request({ action: 'profiles' }, project);
+          if (this.profileScope === project) {
+            this.profiles = profiles;
+            this.presets = presets;
+          }
+        } catch (error) {
+          if (this.profileScope === project) this.profileError = error.message;
+        }
+      }
+    }" x-effect="fetchProfiles(context.projectName)">
+    <div>
+      <div class="section-title">Orchestration</div>
+      <p class="section-description">The orchestrator works cards in one chat for this board.</p>
+      <div class="wkb-settings-selects">
+        <label class="wkb-settings-profile">Orchestrator profile
+          <select aria-label="Orchestrator profile" x-model="config.orchestrator_profile">
+            <option value="">Inherit</option>
+            <template x-for="profile in profiles" :key="profile.id">
+              <option :value="profile.id" :selected="profile.id === config.orchestrator_profile"
+                      x-text="profile.label"></option>
+            </template>
+            <template x-if="config.orchestrator_profile && !profiles.some(item => item.id === config.orchestrator_profile)">
+              <option :value="config.orchestrator_profile" x-text="config.orchestrator_profile + ' (unavailable)'"></option>
+            </template>
+          </select>
+        </label>
+        <label class="wkb-settings-profile">Orchestrator preset
+          <select aria-label="Orchestrator preset" x-model="config.orchestrator_preset">
+            <option value="" :selected="!config.orchestrator_preset">Inherit</option>
+            <template x-for="preset in presets" :key="preset">
+              <option :value="preset" :selected="preset === config.orchestrator_preset" x-text="preset"></option>
+            </template>
+            <template x-if="config.orchestrator_preset && !presets.includes(config.orchestrator_preset)">
+              <option :value="config.orchestrator_preset" x-text="config.orchestrator_preset + ' (unavailable)'"></option>
+            </template>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div>
+      <div class="section-title">Separate workers</div>
+      <p class="section-description">An optional worker runs in its own chat. It uses the current card and project when the run starts.</p>
+      <div class="wkb-settings-switch">
+        <label for="wkb-enable-worker-runs">Allow separate runs and scheduling</label>
+        <label class="toggle">
+          <input id="wkb-enable-worker-runs" type="checkbox" role="switch" x-model="config.enable_worker_runs">
+          <span class="toggler" aria-hidden="true"></span>
+        </label>
+      </div>
+      <div class="wkb-settings-selects" x-show="config.enable_worker_runs">
+        <label class="wkb-settings-profile">Default worker profile
+          <select aria-label="Default worker profile" x-model="config.worker_profile">
+            <option value="">Inherit</option>
+            <template x-for="profile in profiles" :key="profile.id">
+              <option :value="profile.id" :selected="profile.id === config.worker_profile"
+                      x-text="profile.label"></option>
+            </template>
+            <template x-if="config.worker_profile && !profiles.some(item => item.id === config.worker_profile)">
+              <option :value="config.worker_profile" x-text="config.worker_profile + ' (unavailable)'"></option>
+            </template>
+          </select>
+        </label>
+        <label class="wkb-settings-profile">Default worker preset
+          <select aria-label="Default worker preset" x-model="config.worker_preset">
+            <option value="" :selected="!config.worker_preset">Inherit</option>
+            <template x-for="preset in presets" :key="preset">
+              <option :value="preset" :selected="preset === config.worker_preset" x-text="preset"></option>
+            </template>
+            <template x-if="config.worker_preset && !presets.includes(config.worker_preset)">
+              <option :value="config.worker_preset" x-text="config.worker_preset + ' (unavailable)'"></option>
+            </template>
+          </select>
+        </label>
+      </div>
+    </div>
+    <p class="section-description" role="status" x-show="profileError" x-text="profileError"></p>
+  </div>
+</body>
+</html>

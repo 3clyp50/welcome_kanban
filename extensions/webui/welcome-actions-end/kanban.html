@@ -1,0 +1,298 @@
+<html>
+<head>
+  <script type="module" src="/plugins/welcome_kanban/webui/board-store.js"></script>
+  <link rel="stylesheet" href="/plugins/welcome_kanban/webui/board.css">
+</head>
+<body>
+  <div x-data>
+    <template x-if="$store.welcomeKanban">
+      <template x-teleport=".welcome-board">
+        <section class="wkb" data-welcome-block="welcome_kanban.board" data-welcome-label="Kanban"
+                 aria-labelledby="wkb-title" x-data="{ board: $store.welcomeKanban }"
+                 x-create="board.mount($el)" x-destroy="board.unmount()"
+                 @blur.window="board.endListPointer()" @keydown.escape.window="board.endListPointer()"
+                 @pointermove.window="board.moveListPointer($event); if (board.listTooltipPoint) board.resumeListTooltips($event, $refs.lanes)"
+                 @pointerup.window="board.endListPointer($event, true)"
+                 @pointercancel.window="board.endListPointer($event)" @lostpointercapture.window="board.endListPointer($event)">
+          <header class="wkb-header">
+            <div class="wkb-brand">
+              <span class="wkb-mark"><x-icon name="view_kanban" aria-hidden="true"></x-icon></span>
+              <div>
+                <h2 id="wkb-title">Kanban</h2>
+                <p x-show="board.ready && (board.tasks.length || board.archive)" x-text="board.archive ? board.counts.archived + ' archived' : board.counts.open + ' open · ' + board.counts.done + ' done'"></p>
+              </div>
+            </div>
+            <div class="wkb-actions">
+              <select class="wkb-project" aria-label="Kanban project" x-show="board.projects.length"
+                      :value="board.project" :disabled="board.busy"
+                      @change="board.selectProject($event.target.value)">
+                <option value="">No project</option>
+                <template x-for="project in board.projects" :key="project.id">
+                  <option :value="project.id" :selected="project.id === board.project" x-text="project.label"></option>
+                </template>
+              </select>
+              <button type="button" class="wkb-button wkb-secondary" :disabled="board.busy || !board.ready"
+                      @click="board.openOrchestrator()" title="Open the project’s Kanban chat">
+                <x-icon name="chat_bubble_outline" aria-hidden="true"></x-icon><span>Orchestrator</span>
+              </button>
+              <button type="button" class="wkb-button wkb-secondary" x-ref="archiveButton"
+                      :aria-pressed="board.archive" :disabled="!board.ready"
+                      @click="board.archive = !board.archive"
+                      aria-label="Show archived tasks" title="Archived tasks">
+                <x-icon name="inventory_2" aria-hidden="true"></x-icon><span>Archive</span>
+              </button>
+              <div class="wkb-files" @click.outside="board.filesOpen = false"
+                   @focusout="if (!$el.contains($event.relatedTarget)) board.filesOpen = false"
+                   @keydown.escape="if (board.filesOpen) { $event.stopPropagation(); board.filesOpen = false; $refs.filesButton.focus() }">
+                <button type="button" class="wkb-button wkb-secondary" x-ref="filesButton"
+                        aria-controls="wkb-files"
+                        :aria-expanded="board.filesOpen" :aria-disabled="board.busy"
+                        @click="if (!board.busy) board.filesOpen = !board.filesOpen">
+                  <x-icon name="download" aria-hidden="true"></x-icon><span>Export</span>
+                </button>
+                <div id="wkb-files" class="wkb-file-actions" x-show="board.filesOpen" style="display: none">
+                  <button type="button" class="wkb-button" :disabled="!board.ready"
+                          @click="board.filesOpen = false; $refs.filesButton.focus(); board.exportBoard()">
+                    <x-icon name="download" aria-hidden="true"></x-icon>Export for Hermes
+                  </button>
+                  <button type="button" class="wkb-button" :disabled="!board.ready"
+                          @click="board.filesOpen = false; $refs.filesButton.focus(); board.exportBoard('markdown')">
+                    <x-icon name="description" aria-hidden="true"></x-icon>Download Markdown
+                  </button>
+                  <button type="button" class="wkb-button"
+                          @click="$refs.upload.click(); board.filesOpen = false; $refs.filesButton.focus()">
+                    <x-icon name="upload_file" aria-hidden="true"></x-icon>Import Hermes cards
+                  </button>
+                  <button type="button" class="wkb-button"
+                          @click="board.filesOpen = false; $refs.filesButton.focus(); board.load()">
+                    <x-icon name="refresh" aria-hidden="true"></x-icon>Refresh board
+                  </button>
+                  <input type="file" hidden x-ref="upload" accept=".gz,.tgz,.db,.sqlite,.sqlite3"
+                         @change="board.filesOpen = false; board.importBoard($event.target)">
+                </div>
+              </div>
+              <button type="button" class="wkb-button wkb-primary" x-ref="newTask"
+                      :disabled="board.busy || !board.ready" @click="board.open($refs.editor)">
+                <x-icon name="add" aria-hidden="true"></x-icon>New task
+              </button>
+              <button type="button" class="wkb-button" title="Kanban settings" aria-label="Kanban settings"
+                      @click="board.configure()" :disabled="board.busy">
+                <x-icon name="settings" aria-hidden="true"></x-icon>
+              </button>
+              <button type="button" data-welcome-handle></button>
+            </div>
+          </header>
+
+          <div class="wkb-mobile" x-show="board.ready && !board.archive" style="display: none">
+            <label for="wkb-lane">List</label>
+            <select id="wkb-lane" x-model="board.activeLane">
+              <template x-for="lane in board.groups" :key="lane.id">
+                <option :value="lane.id" :selected="lane.id === board.activeLane"
+                        x-text="lane.label + ' (' + lane.cards.length + ')'"></option>
+              </template>
+            </select>
+          </div>
+
+          <div class="wkb-lanes" x-ref="lanes" :class="{ 'wkb-is-archive': board.archive }"
+               x-show="board.ready" style="display: none" :style="{ '--wkb-list-count': board.lists.length }" :aria-busy="board.busy">
+            <template x-for="lane in board.groups" :key="lane.id">
+              <section class="wkb-lane" :data-lane="lane.id"
+                       :class="{ 'wkb-drop': lane.id === board.dropLane, 'wkb-dragging': lane.id === board.dragListId, 'wkb-active': lane.id === board.activeLane || board.archive }"
+                       :data-list-insert="board.listDrop?.id === lane.id ? (board.listDrop.before ? 'before' : 'after') : null"
+                       :aria-labelledby="'wkb-lane-' + lane.id"
+                       @dragover="board.dragOver($event, lane)"
+                       @dragleave="board.leaveLane($event, lane.id)"
+                       @drop="board.drop($event, lane)">
+                <header class="wkb-lane-header">
+                  <x-icon :name="lane.icon" aria-hidden="true"></x-icon>
+                  <h3 :id="'wkb-lane-' + lane.id" x-text="lane.label"></h3>
+                  <span class="wkb-count" x-show="lane.cards.length"
+                        :aria-label="lane.cards.length + ' tasks'" x-text="lane.cards.length"></span>
+                  <span class="wkb-list-grip" title="Drag to reorder list" aria-hidden="true"
+                        x-show="!board.archive && board.lists.length > 1"
+                        @pointerdown="board.startListPointer($event, lane, $refs.lanes)">
+                    <x-icon name="drag_indicator"></x-icon>
+                  </span>
+                  <button type="button" class="wkb-button wkb-list-edit" x-show="!board.archive"
+                          :aria-label="'Edit list ' + lane.label" title="Edit list" :aria-disabled="board.busy"
+                          @click="board.openList($refs.listEditor, lane)">
+                    <x-icon name="more_horiz" aria-hidden="true"></x-icon>
+                  </button>
+                </header>
+                <div class="wkb-lane-content">
+                  <p class="wkb-empty" x-show="board.archive && !lane.cards.length">No archived tasks</p>
+                  <ul class="wkb-cards" x-show="lane.cards.length">
+                    <template x-for="task in lane.cards" :key="task.id">
+                      <li>
+                        <button type="button" class="wkb-card" draggable="true"
+                                :data-task-id="task.id"
+                                :class="{ 'wkb-dragging': task.id === board.dragId }"
+                                :aria-label="'Edit task ' + task.title" :aria-disabled="board.busy"
+                                @click="board.open($refs.editor, task.status, task)"
+                                @dragstart="board.startDrag($event, task)" @dragend="board.clearDrag()">
+                          <strong x-text="task.title"></strong>
+                          <span class="wkb-description" x-show="task.body" x-text="task.body"></span>
+                          <span class="wkb-job" x-show="board.jobLabel(board.jobs[task.id])"
+                                x-text="board.jobLabel(board.jobs[task.id])"></span>
+                          <span class="wkb-card-meta" x-show="task.assignee || task.priority > 0 || task.status !== lane.id">
+                            <span class="wkb-assignee" x-show="task.assignee">
+                              <x-icon name="person" aria-hidden="true"></x-icon><span x-text="task.assignee"></span>
+                            </span>
+                            <span class="wkb-chip" x-show="task.status !== lane.id" x-text="board.statusLabel(task.status)"></span>
+                            <span class="wkb-chip wkb-priority" x-show="task.priority > 0"
+                                  x-text="task.priority > 1 ? 'Urgent' : 'High'"></span>
+                          </span>
+                        </button>
+                      </li>
+                    </template>
+                  </ul>
+                </div>
+                <button type="button" class="wkb-button wkb-lane-add" x-show="!board.archive"
+                        :aria-label="'Add task to ' + lane.label" :disabled="board.busy"
+                        @click="board.open($refs.editor, lane.id)">
+                  <x-icon name="add" aria-hidden="true"></x-icon>Add task
+                </button>
+              </section>
+            </template>
+            <button type="button" class="wkb-button wkb-add-list" x-ref="addList" x-show="!board.archive"
+                    :aria-disabled="board.busy" @click="board.openList($refs.listEditor)">
+              <x-icon name="add" aria-hidden="true"></x-icon>Add list
+            </button>
+          </div>
+          <div class="wkb-loading" x-show="!board.ready" style="display: none">
+            <span role="status" x-show="board.busy">Loading board…</span>
+            <button type="button" class="wkb-button wkb-secondary" x-show="!board.busy" @click="board.load()">
+              <x-icon name="refresh" aria-hidden="true"></x-icon>Retry loading board
+            </button>
+          </div>
+          <p class="wkb-status" role="status" x-text="board.announcement"></p>
+
+          <dialog class="wkb-dialog" x-ref="listEditor" aria-labelledby="wkb-list-editor-title"
+                  @cancel="if (board.busy) $event.preventDefault()"
+                  @close="$nextTick(() => board.restoreListFocus($refs.listEditor, $refs.addList))">
+            <p class="wkb-status" role="status" x-text="board.saveError"></p>
+            <form :aria-busy="board.busy" @submit.prevent="board.changeList($refs.listEditor)">
+              <header class="wkb-dialog-header">
+                <h3 id="wkb-list-editor-title" x-text="board.listDraft.id ? 'Edit list' : 'Add list'"></h3>
+                <button type="button" class="wkb-button" aria-label="Close list editor" :disabled="board.busy"
+                        @click="$refs.listEditor.close()"><x-icon name="close" aria-hidden="true"></x-icon></button>
+              </header>
+              <fieldset class="wkb-dialog-fields" :disabled="board.busy">
+                <label>List name <input required maxlength="60" autofocus placeholder="Ideas" x-model="board.listDraft.label"></label>
+                <label x-show="board.listDraft.id && board.lists.length > 1">Position
+                  <select x-model.number="board.listDraft.position">
+                    <template x-for="(lane, position) in board.lists" :key="position">
+                      <option :value="position" :selected="position === board.listDraft.position" x-text="position + 1"></option>
+                    </template>
+                  </select>
+                </label>
+              </fieldset>
+              <footer class="wkb-dialog-footer">
+                <button type="button" class="wkb-button wkb-list-remove" x-show="board.canRemoveList"
+                        :disabled="board.busy" @click="board.changeList($refs.listEditor, true)">Remove list</button>
+                <button type="button" class="wkb-button wkb-secondary"
+                        :disabled="board.busy" @click="$refs.listEditor.close()">Cancel</button>
+                <button type="submit" class="wkb-button wkb-primary"
+                        :disabled="board.busy || !board.listDraft.label.trim()"
+                        x-text="board.busy ? 'Saving…' : board.listDraft.id ? 'Save list' : 'Create list'"></button>
+              </footer>
+            </form>
+          </dialog>
+
+          <dialog class="wkb-dialog" x-ref="editor" aria-labelledby="wkb-editor-title"
+                  @cancel="if (board.busy) $event.preventDefault()"
+                  @close="$nextTick(() => board.restoreEditorFocus($refs.editor, $refs.newTask, $refs.archiveButton))">
+            <p class="wkb-status" role="status" x-text="board.saveError"></p>
+            <form :aria-busy="board.busy" @submit.prevent="board.save($refs.editor)">
+              <header class="wkb-dialog-header">
+                <h3 id="wkb-editor-title" x-text="board.draft.id ? 'Edit task' : 'New task'"></h3>
+                <button type="button" class="wkb-button" aria-label="Close task editor" :disabled="board.busy"
+                        @click="$refs.editor.close()"><x-icon name="close" aria-hidden="true"></x-icon></button>
+              </header>
+              <fieldset class="wkb-dialog-fields" :disabled="board.busy">
+                <label>Title <input required maxlength="500" autofocus x-model="board.draft.title"></label>
+                <label>Description <textarea rows="4" maxlength="16000" x-model="board.draft.body"></textarea></label>
+                <div class="wkb-dialog-row">
+                  <label>List
+                    <select x-model="board.draft.status">
+                      <template x-for="location in board.taskLocations" :key="location.id">
+                        <option :value="location.id" :selected="location.id === board.draft.status"
+                                x-text="location.label"></option>
+                      </template>
+                    </select>
+                  </label>
+                  <label>Priority
+                    <select x-model.number="board.draft.priority" aria-label="Priority">
+                      <option value="0" :selected="board.draft.priority === 0">Normal</option>
+                      <option value="1" :selected="board.draft.priority === 1">High</option>
+                      <option value="2" :selected="board.draft.priority === 2">Urgent</option>
+                      <template x-if="![0, 1, 2].includes(board.draft.priority)">
+                        <option :value="board.draft.priority" selected x-text="'Imported (' + board.draft.priority + ')'"></option>
+                      </template>
+                    </select>
+                  </label>
+                </div>
+                <label>Assignee <input maxlength="200" placeholder="Unassigned" x-model="board.draft.assignee"></label>
+              </fieldset>
+              <section class="wkb-card-work" x-show="board.draft.id">
+                <div class="wkb-card-work-actions">
+                  <button type="button" class="wkb-button wkb-secondary"
+                          :disabled="board.busy || ['done', 'archived'].includes(board.draft.status)"
+                          @click="board.openOrchestrator($refs.editor)">
+                    <x-icon name="chat_bubble_outline" aria-hidden="true"></x-icon>Work in chat
+                  </button>
+                  <button type="button" class="wkb-button" :disabled="board.busy" @click="board.copyBrief()">
+                    <x-icon name="content_copy" aria-hidden="true"></x-icon>Copy brief
+                  </button>
+                </div>
+                <details x-show="board.options.enable_worker_runs || board.job">
+                  <summary>Separate worker <span class="wkb-job" x-text="board.jobLabel(board.job)"></span></summary>
+                  <div class="wkb-worker-fields">
+                    <label x-show="board.options.enable_worker_runs">Worker profile
+                      <select x-model="board.draft.profile" :disabled="board.busy">
+                        <option value="">Inherit from board</option>
+                        <template x-for="profile in board.options.profiles" :key="profile.id">
+                          <option :value="profile.id" :selected="profile.id === board.draft.profile"
+                                  x-text="profile.label"></option>
+                        </template>
+                        <template x-if="board.draft.profile && !board.options.profiles.some(item => item.id === board.draft.profile)">
+                          <option :value="board.draft.profile" x-text="board.draft.profile + ' (unavailable)'"></option>
+                        </template>
+                      </select>
+                    </label>
+                    <div class="wkb-card-work-actions">
+                      <button type="button" class="wkb-button wkb-secondary"
+                              x-show="board.canRunWorker" :disabled="board.busy" @click="board.workerAction('run')">Run now</button>
+                      <button type="button" class="wkb-button wkb-secondary"
+                              x-show="board.job?.next_run" :disabled="board.busy || board.job?.state === 'running'"
+                              @click="board.workerAction('cancel_schedule')">Cancel schedule</button>
+                      <button type="button" class="wkb-button"
+                              x-show="board.job?.context_id" :disabled="board.busy"
+                              @click="$refs.editor.close(); $store.chats.selectChat(board.job.context_id)">Open worker chat</button>
+                    </div>
+                    <div class="wkb-card-work-actions" x-show="board.canRunWorker">
+                      <label>Start at
+                        <input type="datetime-local" x-model="board.scheduledTime" :disabled="board.busy">
+                      </label>
+                      <button type="button" class="wkb-button wkb-secondary" :disabled="board.busy || !board.scheduledTime"
+                              @click="board.workerAction('schedule')">Schedule once</button>
+                      <small x-text="Intl.DateTimeFormat().resolvedOptions().timeZone"></small>
+                    </div>
+                  </div>
+                </details>
+              </section>
+              <footer class="wkb-dialog-footer">
+                <button type="button" class="wkb-button wkb-secondary"
+                        :disabled="board.busy" @click="$refs.editor.close()">Cancel</button>
+                <button type="submit" class="wkb-button wkb-primary"
+                        :disabled="board.busy || !board.draft.title.trim()"
+                        x-text="board.busy ? 'Saving…' : board.draft.id ? 'Save changes' : 'Create task'"></button>
+              </footer>
+            </form>
+          </dialog>
+        </section>
+      </template>
+    </template>
+  </div>
+</body>
+</html>
