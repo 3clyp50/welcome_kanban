@@ -9,6 +9,7 @@
       <template x-teleport=".welcome-board">
         <section class="wkb" data-welcome-block="welcome_kanban.board" data-welcome-label="Kanban"
                  aria-labelledby="wkb-title" x-data="{ board: $store.welcomeKanban }"
+                 x-show="!board.hidden"
                  x-create="board.mount($el)" x-destroy="board.unmount()"
                  @blur.window="board.endListPointer()" @keydown.escape.window="board.endListPointer()"
                  @pointermove.window="board.moveListPointer($event); if (board.listTooltipPoint) board.resumeListTooltips($event, $refs.lanes)"
@@ -75,11 +76,15 @@
                       :disabled="board.busy || !board.ready" @click="board.open($refs.editor)">
                 <x-icon name="add" aria-hidden="true"></x-icon>New task
               </button>
-              <button type="button" class="wkb-button" title="Kanban settings" aria-label="Kanban settings"
+              <button type="button" class="welcome-panel-icon-button" title="Kanban settings" aria-label="Kanban settings"
                       @click="board.configure()" :disabled="board.busy">
                 <x-icon name="settings" aria-hidden="true"></x-icon>
               </button>
               <button type="button" data-welcome-handle></button>
+              <button type="button" class="welcome-panel-icon-button" x-show="board.canDismiss"
+                      title="Dismiss Kanban" aria-label="Dismiss Kanban" @click="board.dismiss()">
+                <x-icon name="close" aria-hidden="true"></x-icon>
+              </button>
             </div>
           </header>
 

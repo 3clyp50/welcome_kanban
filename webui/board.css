@@ -304,8 +304,8 @@
 }
 
 @media (pointer: coarse) {
-  .wkb :is(.wkb-button, .welcome-drag-handle, select, input:not([type="file"])) { min-height: 2.75rem; }
-  .wkb :is(.wkb-button, .welcome-drag-handle) { min-width: 2.75rem; }
+  .wkb :is(.wkb-button, .welcome-panel-icon-button, select, input:not([type="file"])) { min-height: 2.75rem; }
+  .wkb :is(.wkb-button, .welcome-panel-icon-button) { min-width: 2.75rem; }
 }
 
 .wkb-project {

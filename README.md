@@ -14,6 +14,8 @@ Use **New task** or add a card directly to a list. Drag cards between lists on d
 
 Choose **No project** or an Agent Zero project from the board selector. Each project has separate lists and cards.
 
+Use **Dismiss Kanban** to hide the board from Welcome. **Show all dismissed** brings it back.
+
 ## Work cards with Agent Zero
 
 - Open **Kanban settings** and select a scope. Choose the orchestrator profile and preset, and optionally choose defaults for separate workers. **Inherit** follows Agent Zero’s scoped model settings when the chat has no explicit preset. Project settings can override the global defaults.

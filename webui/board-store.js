@@ -1,4 +1,4 @@
-import { createStore } from "/js/AlpineStore.js";
+import { createStore, getStore } from "/js/AlpineStore.js";
 import { fetchApi } from "/js/api.js";
 import {
   toastFrontendError,
@@ -6,6 +6,7 @@ import {
 } from "/components/notifications/notification-store.js";
 
 const title = "Welcome Kanban";
+const blockId = "welcome_kanban.board";
 const statusLabels = { ready: "Ready", scheduled: "Scheduled", review: "Review", archived: "Archived" };
 const listIcons = {
   triage: "inbox",
@@ -61,7 +62,21 @@ export const store = createStore("welcomeKanban", {
   request(data) {
     return request(data, this.project);
   },
+  get canDismiss() {
+    return typeof getStore("welcomeStore")?.dismissSection === "function";
+  },
+  get hidden() {
+    return getStore("welcomeStore")?.hiddenSections?.includes(blockId) ?? false;
+  },
+  dismiss() {
+    getStore("welcomeStore").dismissSection(blockId);
+  },
   mount(element) {
+    try {
+      if (this.canDismiss && localStorage.getItem(`welcome_hidden_${blockId}`) === "true") this.dismiss();
+    } catch (error) {
+      console.warn("Could not restore Welcome Kanban visibility", error);
+    }
     void this.load();
     clearInterval(this.refreshTimer);
     this.refreshTimer = setInterval(() => {
