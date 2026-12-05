@@ -281,7 +281,9 @@ export const store = createStore("welcomeKanban", {
     }
     if (!this.pendingAttachments.length) return paths;
 
-    const limit = await chatAttachments.getAttachmentLimitBytes();
+    const limits = await fetchApi("/get_work_dir_files?limits=1");
+    const limit = (await limits?.json().catch(() => null))?.limits?.max_file_bytes;
+    if (!limits?.ok || !limit) throw new Error("Attachment size limits are unavailable.");
     const data = new FormData();
     for (const {file, name} of this.pendingAttachments) {
       if (file.size > limit) throw new Error(`${file.name} exceeds the attachment size limit.`);
