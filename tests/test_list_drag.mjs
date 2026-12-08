@@ -74,3 +74,23 @@ test("a captured drag follows layout changes and cancellation cleans up the gest
   assert.deepEqual(calls, [false, true]);
   assert.equal(board.listTooltipPoint, null);
 });
+
+test("an inline list rename saves a changed name once", async () => {
+  const requests = [];
+  const board = loadBoard({});
+  board.request = async data => {
+    requests.push(data);
+    return { lists: [{ id: "todo", label: data.list.label, statuses: ["todo"] }] };
+  };
+  const lane = { id: "todo", label: "To do" };
+
+  board.renaming = "todo";
+  await board.renameList(lane, "  To do ");
+  board.renaming = "todo";
+  await board.renameList(lane, "Next");
+  await board.renameList(lane, "Again");
+
+  assert.deepEqual(requests.map(data => ({ ...data.list })), [{ id: "todo", label: "Next" }]);
+  assert.equal(board.lists[0].label, "Next");
+  assert.equal(board.renaming, null);
+});

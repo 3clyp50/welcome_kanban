@@ -56,6 +56,7 @@ export const store = createStore("welcomeKanban", {
   draft: { title: "", body: "", assignee: "", priority: 0, status: "", attachments: [] },
   pendingAttachments: [],
   listDraft: { label: "", position: 0 },
+  renaming: null,
   announcement: "",
   saveError: "",
   dragId: null,
@@ -208,6 +209,30 @@ export const store = createStore("welcomeKanban", {
     } finally {
       this.busy = false;
     }
+  },
+
+  async renameList(lane, value) {
+    if (this.renaming !== lane.id) return;
+    this.renaming = null;
+    const label = value.trim();
+    if (!label || label === lane.label || this.busy) return;
+    this.busy = true;
+    this.announcement = "";
+    try {
+      const result = await this.request({ action: "save_list", list: { id: lane.id, label } });
+      this.setLists(result.lists);
+      this.announcement = `Renamed list to ${label}.`;
+    } catch (error) {
+      toastFrontendError(error.message, title);
+    } finally {
+      this.busy = false;
+    }
+  },
+  finishRename(event, lane) {
+    const header = event.target.closest(".wkb-lane-header");
+    if (event.key === "Enter") void this.renameList(lane, event.target.value);
+    else this.renaming = null;
+    globalThis.Alpine.nextTick(() => header.querySelector(".wkb-list-name")?.focus());
   },
 
   restoreListFocus(dialog, addList) {

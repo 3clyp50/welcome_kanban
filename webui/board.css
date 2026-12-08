@@ -154,6 +154,28 @@
 }
 .wkb-lane-header > x-icon { color: var(--lane-accent); font-size: 1rem; }
 .wkb-lane-header h3 { flex: 1; overflow-wrap: anywhere; font-size: 0.84rem; font-weight: 660; line-height: 1.2; }
+.wkb-list-name, .wkb .wkb-list-rename {
+  box-sizing: border-box;
+  max-width: calc(100% + 0.6rem);
+  margin-inline: -0.3rem;
+  padding: 0.12rem 0.3rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+}
+.wkb-list-name { text-align: start; overflow-wrap: anywhere; cursor: text; }
+.wkb-list-name:hover:not(:disabled) { background: var(--wkb-soft); }
+.wkb-list-name:disabled { cursor: inherit; }
+.wkb .wkb-list-rename {
+  width: calc(100% + 0.6rem);
+  border-color: var(--color-highlight);
+  background: var(--color-background);
+  outline: 3px solid color-mix(in srgb, var(--color-highlight) 28%, transparent);
+  outline-offset: 0;
+}
 .wkb-list-grip {
   display: grid;
   place-items: center;

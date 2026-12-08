@@ -8,7 +8,7 @@ Plan work on the Agent Zero welcome screen. Keep a separate board for each proje
 
 ## Use the board
 
-Start with **To do** and **Done**. Use **Add list** to make the board your own. On desktop, drag a list by its grip and drop it onto another list to take that position. The insertion marker shows where it will land. Open a list's options to rename it, set its position with a keyboard or touchscreen, or remove it once it's empty. Keep at least one list on the board.
+Start with **To do** and **Done**. Use **Add list** to make the board your own. On desktop, drag a list by its grip and drop it onto another list to take that position. The insertion marker shows where it will land. Click a list's name to rename it in place: Enter or clicking away saves, Escape cancels. Open a list's options to set its position with a keyboard or touchscreen, or remove it once it's empty. Keep at least one list on the board.
 
 Use **New task** or add a card directly to a list. Drag cards between lists on desktop, or open a card and change its **List** with a keyboard or touchscreen. Choose **Archived** in the task editor to put a card away. Use **Archive** to see or restore it. The grip in the header moves the entire board within Welcome.
 

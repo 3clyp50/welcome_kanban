@@ -111,7 +111,20 @@
                        @drop="board.drop($event, lane)">
                 <header class="wkb-lane-header">
                   <x-icon :name="lane.icon" aria-hidden="true"></x-icon>
-                  <h3 :id="'wkb-lane-' + lane.id" x-text="lane.label"></h3>
+                  <h3 :id="'wkb-lane-' + lane.id">
+                    <template x-if="board.renaming !== lane.id">
+                      <button type="button" class="wkb-list-name" x-text="lane.label"
+                              :disabled="board.archive" title="Rename list"
+                              @click="if (!board.busy) board.renaming = lane.id"></button>
+                    </template>
+                    <template x-if="board.renaming === lane.id">
+                      <input class="wkb-list-rename" maxlength="60" :aria-label="'Rename list ' + lane.label"
+                             x-init="$el.value = lane.label; $nextTick(() => $el.select())"
+                             @keydown.enter.prevent="board.finishRename($event, lane)"
+                             @keydown.escape.prevent.stop="board.finishRename($event, lane)"
+                             @blur="board.renameList(lane, $el.value)">
+                    </template>
+                  </h3>
                   <span class="wkb-count" x-show="lane.cards.length"
                         :aria-label="lane.cards.length + ' tasks'" x-text="lane.cards.length"></span>
                   <span class="wkb-list-grip" title="Drag to reorder list" aria-hidden="true"
