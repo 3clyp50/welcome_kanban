@@ -105,6 +105,7 @@
                        :class="{ 'wkb-drop': lane.id === board.dropLane, 'wkb-dragging': lane.id === board.dragListId, 'wkb-active': lane.id === board.activeLane || board.archive }"
                        :data-list-insert="board.listDrop?.id === lane.id ? (board.listDrop.before ? 'before' : 'after') : null"
                        :aria-labelledby="'wkb-lane-' + lane.id"
+                       :style="{ viewTransitionName: board.moving.includes(lane.id) ? 'wkb-' + lane.id : '' }"
                        @dragover="board.dragOver($event, lane)"
                        @dragleave="board.leaveLane($event, lane.id)"
                        @drop="board.drop($event, lane)">
@@ -132,6 +133,7 @@
                         <button type="button" class="wkb-card" draggable="true"
                                 :data-task-id="task.id"
                                 :class="{ 'wkb-dragging': task.id === board.dragId }"
+                                :style="{ viewTransitionName: board.moving.includes(task.id) ? 'wkb-' + task.id : '' }"
                                 :aria-label="'Edit task ' + task.title" :aria-disabled="board.busy"
                                 @click="board.open($refs.editor, task.status, task)"
                                 @dragstart="board.startDrag($event, task)" @dragend="board.clearDrag()">
@@ -172,7 +174,7 @@
           </div>
           <p class="wkb-status" role="status" x-text="board.announcement"></p>
 
-          <dialog class="wkb-dialog" x-ref="listEditor" aria-labelledby="wkb-list-editor-title"
+          <dialog class="wkb-dialog" x-ref="listEditor" closedby="any" aria-labelledby="wkb-list-editor-title"
                   @cancel="if (board.busy) $event.preventDefault()"
                   @close="$nextTick(() => board.restoreListFocus($refs.listEditor, $refs.addList))">
             <p class="wkb-status" role="status" x-text="board.saveError"></p>
@@ -204,7 +206,7 @@
             </form>
           </dialog>
 
-          <dialog class="wkb-dialog" x-ref="editor" aria-labelledby="wkb-editor-title"
+          <dialog class="wkb-dialog" x-ref="editor" closedby="any" aria-labelledby="wkb-editor-title"
                   @cancel="if (board.busy) $event.preventDefault()"
                   @scroll.self="references.close()" @resize.window="references.close()"
                   @close="references.reset(); $nextTick(() => board.restoreEditorFocus($refs.editor, $refs.newTask, $refs.archiveButton))">
@@ -344,7 +346,7 @@
               </footer>
             </form>
           </dialog>
-          <dialog class="wkb-dialog wkb-file-picker" x-ref="filePicker" aria-labelledby="wkb-file-picker-title">
+          <dialog class="wkb-dialog wkb-file-picker" x-ref="filePicker" closedby="any" aria-labelledby="wkb-file-picker-title">
             <header class="wkb-dialog-header">
               <h3 id="wkb-file-picker-title">Add from file browser</h3>
               <button type="button" class="wkb-button" aria-label="Close file browser" @click="$refs.filePicker.close()">

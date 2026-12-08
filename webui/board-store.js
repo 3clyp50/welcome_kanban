@@ -63,6 +63,7 @@ export const store = createStore("welcomeKanban", {
   dragListId: null,
   listDrop: null,
   listTooltipPoint: null,
+  moving: [],
   scheduledTime: "",
 
   request(data) {
@@ -87,8 +88,9 @@ export const store = createStore("welcomeKanban", {
     clearInterval(this.refreshTimer);
     this.refreshTimer = setInterval(() => {
       const watchingWorker = this.job?.next_run || this.job?.state === "running";
-      if (element.getClientRects().length && (!element.querySelector("dialog[open]") || watchingWorker) &&
-          !this.filesOpen && !this.dragId && !listPointer) void this.load(true);
+      const dialogOpen = element.querySelector("dialog[open]");
+      if (element.getClientRects().length && (!dialogOpen || watchingWorker) &&
+          !this.filesOpen && !this.dragId && !listPointer) void this.load(true, !dialogOpen);
     }, 15_000);
   },
   unmount() {
@@ -148,9 +150,10 @@ export const store = createStore("welcomeKanban", {
     this.activeLane = lists.some(lane => lane.id === selected) ? selected : lists[0]?.id;
   },
 
-  async load(quiet = false) {
+  async load(quiet = false, glide = false) {
     if (this.busy) return;
     this.busy = true;
+    const previous = new Map(this.tasks.map(task => [task.id, task.status]));
     try {
       const { tasks, lists, projects, options, jobs } = await this.request({ action: "list" }).catch(async error => {
         if (!quiet || !this.project || error.status !== 400) throw error;
@@ -160,12 +163,15 @@ export const store = createStore("welcomeKanban", {
         this.archive = false;
         return personal;
       });
-      this.setLists(lists);
-      this.tasks = tasks;
-      this.projects = projects;
-      this.options = options;
-      this.jobs = jobs;
-      this.ready = true;
+      const moved = glide ? tasks.filter(task => previous.get(task.id) !== task.status).map(task => task.id) : [];
+      await this.animate(moved, () => {
+        this.setLists(lists);
+        this.tasks = tasks;
+        this.projects = projects;
+        this.options = options;
+        this.jobs = jobs;
+        this.ready = true;
+      });
       return true;
     } catch (error) {
       if (!quiet) toastFrontendError(error.message, title);
@@ -349,10 +355,13 @@ export const store = createStore("welcomeKanban", {
     try {
       const card = action === "save" ? { ...task, attachments: await this.saveAttachments() } : task;
       const result = await this.request({ action, task: card });
-      this.tasks = [...this.tasks.filter(item => item.id !== result.task.id), result.task]
-        .sort((a, b) => b.priority - a.priority || b.created_at - a.created_at || a.id.localeCompare(b.id));
-      this.activeLane = this.listFor(result.task.status)?.id || this.activeLane;
-      if (result.task.status !== "archived") this.archive = false;
+      const status = this.tasks.find(item => item.id === result.task.id)?.status;
+      await this.animate(status === result.task.status ? [] : [result.task.id], () => {
+        this.tasks = [...this.tasks.filter(item => item.id !== result.task.id), result.task]
+          .sort((a, b) => b.priority - a.priority || b.created_at - a.created_at || a.id.localeCompare(b.id));
+        this.activeLane = this.listFor(result.task.status)?.id || this.activeLane;
+        if (result.task.status !== "archived") this.archive = false;
+      });
       if (action === "move") {
         this.announcement = `${result.task.title} moved to ${this.statusLabel(result.task.status)}.`;
       }
@@ -566,7 +575,7 @@ export const store = createStore("welcomeKanban", {
     this.announcement = "";
     try {
       const result = await this.request({ action: "save_list", list: { id, position } });
-      this.setLists(result.lists);
+      await this.animate(this.lists.map(lane => lane.id), () => this.setLists(result.lists));
       const moved = result.lists.find(lane => lane.id === id);
       this.announcement = `Moved ${moved.label} to position ${position + 1}.`;
     } catch (error) {
@@ -574,6 +583,22 @@ export const store = createStore("welcomeKanban", {
     } finally {
       this.busy = false;
     }
+  },
+  // Names the given cards or lists for a View Transition, so they glide to where the update puts them.
+  async animate(ids, update) {
+    const { document, Alpine, matchMedia } = globalThis;
+    if (!ids.length || !document?.startViewTransition || matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      return update();
+    }
+    this.moving = ids;
+    await Alpine.nextTick();
+    const transition = document.startViewTransition(() => {
+      update();
+      return Alpine.nextTick();
+    });
+    const settle = () => { this.moving = []; };
+    transition.finished.then(settle, settle);
+    return transition.updateCallbackDone;
   },
   canDrop(lane) {
     if (!this.dragId || this.busy) return false;
