@@ -1,7 +1,7 @@
 name: welcome_kanban
 title: Welcome Kanban
 description: Plan work by project and work cards with a chat orchestrator or a scheduled worker.
-version: 1.4.1
+version: 1.4.2
 settings_sections:
   - agent
 per_project_config: true

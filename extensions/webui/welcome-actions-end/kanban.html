@@ -196,7 +196,7 @@
               </fieldset>
               <footer class="wkb-dialog-footer">
                 <button type="button" class="wkb-button wkb-list-remove" x-show="board.canRemoveList"
-                        :disabled="board.busy" @click="board.changeList($refs.listEditor, true)">Remove list</button>
+                        :disabled="board.busy" @click="$confirmClick($event, () => board.changeList($refs.listEditor, true))">Remove list</button>
                 <button type="button" class="wkb-button wkb-secondary"
                         :disabled="board.busy" @click="$refs.listEditor.close()">Cancel</button>
                 <button type="submit" class="wkb-button wkb-primary"
