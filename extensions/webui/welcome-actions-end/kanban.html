@@ -8,7 +8,7 @@
     <template x-if="$store.welcomeKanban">
       <template x-teleport=".welcome-board">
         <section class="wkb" data-welcome-block="welcome_kanban.board" data-welcome-label="Kanban"
-                 aria-labelledby="wkb-title" x-data="{ board: $store.welcomeKanban }"
+                 aria-labelledby="wkb-title" x-data="{ board: $store.welcomeKanban, references: $store.welcomeKanbanReferences }"
                  x-show="!board.hidden"
                  x-create="board.mount($el)" x-destroy="board.unmount()"
                  @blur.window="board.endListPointer()" @keydown.escape.window="board.endListPointer()"
@@ -206,7 +206,8 @@
 
           <dialog class="wkb-dialog" x-ref="editor" aria-labelledby="wkb-editor-title"
                   @cancel="if (board.busy) $event.preventDefault()"
-                  @close="$nextTick(() => board.restoreEditorFocus($refs.editor, $refs.newTask, $refs.archiveButton))">
+                  @scroll.self="references.close()" @resize.window="references.close()"
+                  @close="references.reset(); $nextTick(() => board.restoreEditorFocus($refs.editor, $refs.newTask, $refs.archiveButton))">
             <p class="wkb-status" role="status" x-text="board.saveError"></p>
             <form :aria-busy="board.busy" @submit.prevent="board.save($refs.editor)">
               <header class="wkb-dialog-header">
@@ -214,17 +215,30 @@
                 <button type="button" class="wkb-button" aria-label="Close task editor" :disabled="board.busy"
                         @click="$refs.editor.close()"><x-icon name="close" aria-hidden="true"></x-icon></button>
               </header>
-              <fieldset class="wkb-dialog-fields" :disabled="board.busy">
-                <label>Title <input required maxlength="500" autofocus x-model="board.draft.title"></label>
-                <label>Description <textarea rows="4" maxlength="16000" x-model="board.draft.body"></textarea></label>
+              <fieldset class="wkb-dialog-fields" :disabled="board.busy"
+                        @input="if (!$event.isComposing) references.update($event.target, $refs.referenceMenu, board)"
+                        @click="references.update($event.target, $refs.referenceMenu, board)"
+                        @keyup="if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes($event.key)) references.update($event.target, $refs.referenceMenu, board)"
+                        @keydown="references.keydown($event)"
+                        @focusout="if ($event.target === references.field) references.close()">
+                <label>Title <input required maxlength="500" autofocus x-model="board.draft.title"
+                                    data-references="text" aria-autocomplete="list" aria-controls="wkb-references"></label>
+                <label>Description <textarea rows="4" maxlength="16000" x-model="board.draft.body"
+                                             data-references="text" aria-autocomplete="list" aria-controls="wkb-references"></textarea></label>
                 <div class="wkb-attachments">
                   <label>Attachments
                     <textarea rows="2" x-model="board.attachmentPaths"
+                              data-references="attachments" aria-autocomplete="list" aria-controls="wkb-references"
                               placeholder="Agent Zero file paths, one per line"></textarea>
                   </label>
-                  <button type="button" class="wkb-button wkb-secondary" @click="$refs.attachmentPicker.click()">
-                    <x-icon name="attach_file" aria-hidden="true"></x-icon>Add files
-                  </button>
+                  <div class="wkb-attachment-actions">
+                    <button type="button" class="wkb-button wkb-secondary" @click="$refs.attachmentPicker.click()">
+                      <x-icon name="upload" aria-hidden="true"></x-icon>Add from my computer
+                    </button>
+                    <button type="button" class="wkb-button wkb-secondary" @click="board.openAttachmentBrowser($refs.filePicker, $refs.editor)">
+                      <x-icon name="folder_open" aria-hidden="true"></x-icon>Add from file browser
+                    </button>
+                  </div>
                   <input type="file" hidden multiple x-ref="attachmentPicker" @change="board.addAttachments($event.target)">
                   <ul x-show="board.pendingAttachments.length">
                     <template x-for="(attachment, index) in board.pendingAttachments" :key="attachment.name">
@@ -258,8 +272,22 @@
                     </select>
                   </label>
                 </div>
-                <label>Assignee <input maxlength="200" placeholder="Unassigned" x-model="board.draft.assignee"></label>
+                <label>Assignee <input maxlength="200" placeholder="Unassigned" x-model="board.draft.assignee"
+                                       data-references="text" aria-autocomplete="list" aria-controls="wkb-references"></label>
               </fieldset>
+              <div class="wkb-reference-menu" popover="manual" x-ref="referenceMenu">
+                <p role="status" x-show="references.loading || !references.items.length"
+                   x-text="references.loading ? 'Loading references…' : 'No matching references.'"></p>
+                <div id="wkb-references" role="listbox" aria-label="References">
+                  <template x-for="(item, index) in references.items" :key="item.kind + item.value">
+                    <div class="wkb-reference-option" role="option" :id="'wkb-reference-' + index"
+                         :aria-selected="index === references.index" @mouseenter="references.select(index)"
+                         @pointerdown.prevent @click="references.apply(item)">
+                      <span x-text="item.label"></span><small x-text="item.kind"></small>
+                    </div>
+                  </template>
+                </div>
+              </div>
               <section class="wkb-card-work" x-show="board.draft.id">
                 <div class="wkb-card-work-actions">
                   <button type="button" class="wkb-button wkb-secondary"
@@ -315,6 +343,17 @@
                         x-text="board.busy ? 'Saving…' : board.draft.id ? 'Save changes' : 'Create task'"></button>
               </footer>
             </form>
+          </dialog>
+          <dialog class="wkb-dialog wkb-file-picker" x-ref="filePicker" aria-labelledby="wkb-file-picker-title">
+            <header class="wkb-dialog-header">
+              <h3 id="wkb-file-picker-title">Add from file browser</h3>
+              <button type="button" class="wkb-button" aria-label="Close file browser" @click="$refs.filePicker.close()">
+                <x-icon name="close" aria-hidden="true"></x-icon>
+              </button>
+            </header>
+            <template x-if="board.attachmentBrowserOpen">
+              <x-component path="modals/file-browser/file-browser.html" owner="welcomeKanbanFilePicker" mode="embedded"></x-component>
+            </template>
           </dialog>
         </section>
       </template>

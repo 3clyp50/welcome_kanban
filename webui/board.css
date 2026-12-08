@@ -264,6 +264,7 @@
 .wkb-dialog-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
 .wkb-attachments { display: grid; gap: 0.4rem; min-width: 0; justify-items: start; }
 .wkb-attachments :is(label, ul) { width: 100%; }
+.wkb-attachment-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .wkb-attachments ul { padding: 0; list-style: none; }
 .wkb-attachments li {
   display: flex;
@@ -278,7 +279,7 @@
 }
 .wkb-attachments li + li { margin-top: 0.25rem; }
 
-.wkb :is(select, textarea, input:not([type="file"])) {
+.wkb-dialog form :is(select, textarea, input:not([type="file"])) {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -293,6 +294,32 @@
 }
 .wkb textarea { resize: vertical; }
 
+.wkb-file-picker {
+  width: min(60rem, calc(100vw - 1.5rem));
+  height: min(44rem, calc(100dvh - 1.5rem));
+  overflow: hidden;
+}
+.wkb-file-picker[open] { display: flex; flex-direction: column; }
+.wkb-file-picker > header { padding: 0.55rem 0.85rem; }
+.wkb-file-picker x-component[owner="welcomeKanbanFilePicker"] { display: contents; }
+.wkb-reference-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0.25rem;
+  overflow: auto;
+  border: 1px solid var(--wkb-edge);
+  border-radius: 0.5rem;
+  background: var(--color-panel);
+  color: var(--color-text);
+  box-shadow: 0 8px 20px #0004;
+  font-size: 0.82rem;
+}
+.wkb-reference-option { display: flex; justify-content: space-between; gap: 0.5rem; cursor: pointer; }
+.wkb-reference-menu p, .wkb-reference-option { margin: 0; padding: 0.42rem 0.55rem; overflow-wrap: anywhere; }
+.wkb-reference-option[aria-selected="true"] { background: var(--wkb-soft); border-radius: 0.3rem; }
+.wkb-reference-option small { color: var(--wkb-muted); }
+
 @container welcome-kanban (max-width: 560px) {
   .wkb-mobile { display: flex; gap: 0.65rem; align-items: center; padding-bottom: 0.45rem; font-size: 0.82rem; }
   .wkb-lanes { grid-template-columns: minmax(0, 1fr); }
@@ -301,7 +328,7 @@
   .wkb-lane-add { min-height: 2.75rem; }
   .wkb-cards { max-height: 21rem; }
   .wkb-file-actions { inset-inline: 0 auto; }
-  .wkb :is(select, textarea, input:not([type="file"])) { font-size: 1rem; }
+  .wkb-dialog form :is(select, textarea, input:not([type="file"])) { font-size: 1rem; }
 }
 
 @container welcome-kanban (max-width: 350px) {

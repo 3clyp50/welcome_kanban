@@ -4,7 +4,7 @@ from threading import Lock
 from uuid import uuid4
 
 from agent import AgentContext, UserMessage
-from helpers import message_queue, persist_chat, plugins, projects, settings, subagents
+from helpers import files, message_queue, persist_chat, plugins, projects, settings, subagents
 from helpers.state_monitor_integration import mark_dirty_all
 from helpers.task_scheduler import PlannedTask, TaskPlan, TaskScheduler, TaskState
 from initialize import initialize_agent
@@ -67,10 +67,13 @@ def resolve_profile(project, value):
 
 def board_options(project):
     options = config(project)
+    settings_values = settings.get_settings()
+    workdir = projects.get_project_folder(project) if project else settings_values["workdir_path"]
     return {
         "profiles": profile_options(project),
-        "orchestrator_profile": options.get("orchestrator_profile") or settings.get_settings()["agent_profile"],
-        "worker_profile": options.get("worker_profile") or settings.get_settings()["agent_profile"],
+        "workdir": files.fix_dev_path(workdir) if workdir else "",
+        "orchestrator_profile": options.get("orchestrator_profile") or settings_values["agent_profile"],
+        "worker_profile": options.get("worker_profile") or settings_values["agent_profile"],
         "enable_worker_runs": options.get("enable_worker_runs", True) is True,
     }
 

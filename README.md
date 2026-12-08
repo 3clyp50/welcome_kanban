@@ -16,7 +16,9 @@ Choose **No project** or an Agent Zero project from the board selector. Each pro
 
 Use **Dismiss Kanban** to hide the board from Welcome. **Show all dismissed** brings it back.
 
-In **Attachments**, paste Agent Zero file paths or choose **Add files** to upload files when you save. The card keeps the paths and includes them in its brief.
+In **Attachments**, choose **Add from my computer** to upload files when you save, or **Add from file browser** to attach files already in Agent Zero. You can also paste absolute file paths, one per line, or type `@` on a new line to find files in the board's workspace. The card keeps the paths and includes them in its brief.
+
+Type `@` in **Title**, **Description**, or **Assignee** to insert a workspace, agent, skill, or MCP reference in the same format as the chat composer.
 
 ## Work cards with Agent Zero
 

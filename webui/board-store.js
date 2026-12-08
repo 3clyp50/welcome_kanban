@@ -1,6 +1,7 @@
 import { createStore, getStore } from "/js/AlpineStore.js";
 import { fetchApi } from "/js/api.js";
 import { store as chatAttachments } from "/components/chat/attachments/attachmentsStore.js";
+import "./card-references.js";
 import {
   toastFrontendError,
   toastFrontendSuccess,
@@ -18,6 +19,7 @@ const listIcons = {
   done: "check_circle",
 };
 const archiveLane = { id: "archived", icon: "inventory_2", label: "Archived", statuses: ["archived"] };
+const validAttachmentPath = path => path.startsWith("/") && path.length <= 4096 && !/[\x00-\x1f\x7f]/.test(path);
 let listPointer = null;
 
 export async function request(data, project) {
@@ -49,6 +51,7 @@ export const store = createStore("welcomeKanban", {
   busy: false,
   archive: false,
   filesOpen: false,
+  attachmentBrowserOpen: false,
   activeLane: null,
   draft: { title: "", body: "", assignee: "", priority: 0, status: "", attachments: [] },
   pendingAttachments: [],
@@ -260,6 +263,46 @@ export const store = createStore("welcomeKanban", {
   set attachmentPaths(value) {
     this.draft.attachments = value.split("\n");
   },
+  async openAttachmentBrowser(dialog, editor) {
+    if (this.busy || dialog.open) return;
+    try {
+      const { createFileBrowserView } = await import("/components/modals/file-browser/file-browser-store.js");
+      if (this.busy || dialog.open || !editor.open) return;
+      const picker = createFileBrowserView("welcomeKanbanFilePicker", {
+        embedded: true, rememberKey: "welcomeKanban.filePickerDirectory",
+      });
+      // Files' standalone selection flow normally filters for editable text.
+      picker.isEditableFile = file => !picker.isRemote(picker.normalizePath(file.path));
+      picker.closeOrRestorePicker = () => dialog.close();
+      picker.resetOpenState({
+        pickerMode: "text-open",
+        confirmLabel: "Add selected files",
+        onConfirm: ({ selectedFiles }) => this.addAttachmentPaths(selectedFiles.map(file => picker.normalizePath(file.path))),
+      });
+      dialog.showModal();
+      this.attachmentBrowserOpen = true;
+      dialog.addEventListener("close", () => {
+        this.attachmentBrowserOpen = false;
+        picker.destroy();
+      }, { once: true });
+      await picker.loadOpeningPath(this.options.workdir || "/a0/usr/workdir");
+    } catch (error) {
+      toastFrontendError(error.message, title);
+    }
+  },
+  addAttachmentPaths(selectedPaths) {
+    if (!selectedPaths.every(validAttachmentPath)) {
+      toastFrontendError("Use an absolute Agent Zero file path for each attachment.", title);
+      return false;
+    }
+    const paths = [...new Set([...this.draft.attachments.filter(path => path.trim()), ...selectedPaths])];
+    if (paths.length + this.pendingAttachments.length > maxAttachments) {
+      toastFrontendError(`A card can have up to ${maxAttachments} attachments.`, title);
+      return false;
+    }
+    this.draft.attachments = paths;
+    return true;
+  },
   addAttachments(input) {
     const files = Array.from(input.files);
     input.value = "";
@@ -276,7 +319,7 @@ export const store = createStore("welcomeKanban", {
     if (paths.length + this.pendingAttachments.length > maxAttachments) {
       throw new Error(`A card can have up to ${maxAttachments} attachments.`);
     }
-    if (paths.some(path => !path.startsWith("/") || path.length > 4096 || /[\x00-\x1f\x7f]/.test(path))) {
+    if (!paths.every(validAttachmentPath)) {
       throw new Error("Use an absolute Agent Zero file path for each attachment.");
     }
     if (!this.pendingAttachments.length) return paths;
