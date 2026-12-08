@@ -303,52 +303,60 @@
                   </template>
                 </div>
               </div>
-              <section class="wkb-card-work" x-show="board.draft.id">
+              <section class="wkb-card-work" x-show="board.draft.id" aria-labelledby="wkb-card-work-title">
+                <header class="wkb-card-work-header">
+                  <h4 id="wkb-card-work-title">Start work</h4>
+                  <span class="wkb-job" x-text="board.jobLabel(board.job)"></span>
+                </header>
                 <div class="wkb-card-work-actions">
                   <button type="button" class="wkb-button wkb-secondary"
                           :disabled="board.busy || ['done', 'archived'].includes(board.draft.status)"
                           @click="board.openOrchestrator($refs.editor)">
-                    <x-icon name="chat_bubble_outline" aria-hidden="true"></x-icon>Work in chat
+                    <x-icon name="chat_bubble_outline" aria-hidden="true"></x-icon>Start in chat
                   </button>
-                  <button type="button" class="wkb-button" :disabled="board.busy" @click="board.copyBrief()">
+                  <button type="button" class="wkb-button wkb-secondary"
+                          x-show="board.canRunWorker" :disabled="board.busy" @click="board.workerAction('run')">
+                    <x-icon name="play_arrow" aria-hidden="true"></x-icon>Run as worker
+                  </button>
+                  <button type="button" class="wkb-button wkb-secondary"
+                          x-show="board.job?.next_run" :disabled="board.busy || board.job?.state === 'running'"
+                          @click="board.workerAction('cancel_schedule')">Cancel schedule</button>
+                  <button type="button" class="wkb-button wkb-secondary"
+                          x-show="board.job?.context_id" :disabled="board.busy"
+                          @click="$refs.editor.close(); $store.chats.selectChat(board.job.context_id)">
+                    <x-icon name="open_in_new" aria-hidden="true"></x-icon>Open worker chat
+                  </button>
+                  <button type="button" class="wkb-button wkb-copy-brief" :disabled="board.busy" @click="board.copyBrief()">
                     <x-icon name="content_copy" aria-hidden="true"></x-icon>Copy brief
                   </button>
                 </div>
-                <details x-show="board.options.enable_worker_runs || board.job">
-                  <summary>Separate worker <span class="wkb-job" x-text="board.jobLabel(board.job)"></span></summary>
-                  <div class="wkb-worker-fields">
-                    <label x-show="board.options.enable_worker_runs">Worker profile
-                      <select x-model="board.draft.profile" :disabled="board.busy">
-                        <option value="">Inherit from board</option>
-                        <template x-for="profile in board.options.profiles" :key="profile.id">
-                          <option :value="profile.id" :selected="profile.id === board.draft.profile"
-                                  x-text="profile.label"></option>
-                        </template>
-                        <template x-if="board.draft.profile && !board.options.profiles.some(item => item.id === board.draft.profile)">
-                          <option :value="board.draft.profile" x-text="board.draft.profile + ' (unavailable)'"></option>
-                        </template>
-                      </select>
-                    </label>
-                    <div class="wkb-card-work-actions">
-                      <button type="button" class="wkb-button wkb-secondary"
-                              x-show="board.canRunWorker" :disabled="board.busy" @click="board.workerAction('run')">Run now</button>
-                      <button type="button" class="wkb-button wkb-secondary"
-                              x-show="board.job?.next_run" :disabled="board.busy || board.job?.state === 'running'"
-                              @click="board.workerAction('cancel_schedule')">Cancel schedule</button>
-                      <button type="button" class="wkb-button"
-                              x-show="board.job?.context_id" :disabled="board.busy"
-                              @click="$refs.editor.close(); $store.chats.selectChat(board.job.context_id)">Open worker chat</button>
-                    </div>
-                    <div class="wkb-card-work-actions" x-show="board.canRunWorker">
-                      <label>Start at
-                        <input type="datetime-local" x-model="board.scheduledTime" :disabled="board.busy">
-                      </label>
-                      <button type="button" class="wkb-button wkb-secondary" :disabled="board.busy || !board.scheduledTime"
-                              @click="board.workerAction('schedule')">Schedule once</button>
+                <p class="wkb-hint" x-text="board.options.enable_worker_runs
+                  ? 'Start in chat drafts the brief for the board’s orchestrator. A worker runs this card alone in a fresh chat.'
+                  : 'Start in chat drafts the brief for the board’s orchestrator.'"></p>
+                <div class="wkb-worker-fields" x-show="board.options.enable_worker_runs">
+                  <label>Worker profile
+                    <select x-model="board.draft.profile" :disabled="board.busy">
+                      <option value="">Inherit from board</option>
+                      <template x-for="profile in board.options.profiles" :key="profile.id">
+                        <option :value="profile.id" :selected="profile.id === board.draft.profile"
+                                x-text="profile.label"></option>
+                      </template>
+                      <template x-if="board.draft.profile && !board.options.profiles.some(item => item.id === board.draft.profile)">
+                        <option :value="board.draft.profile" x-text="board.draft.profile + ' (unavailable)'"></option>
+                      </template>
+                    </select>
+                  </label>
+                  <div x-show="board.canRunWorker">
+                    <label for="wkb-schedule">Schedule a worker
                       <small x-text="Intl.DateTimeFormat().resolvedOptions().timeZone"></small>
+                    </label>
+                    <div class="wkb-schedule">
+                      <input id="wkb-schedule" type="datetime-local" x-model="board.scheduledTime" :disabled="board.busy">
+                      <button type="button" class="wkb-button wkb-secondary" :disabled="board.busy || !board.scheduledTime"
+                              @click="board.workerAction('schedule')">Schedule</button>
                     </div>
                   </div>
-                </details>
+                </div>
               </section>
               <footer class="wkb-dialog-footer">
                 <button type="button" class="wkb-button wkb-secondary"

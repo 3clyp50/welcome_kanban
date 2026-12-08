@@ -23,8 +23,8 @@ Type `@` in **Title**, **Description**, or **Assignee** to insert a workspace, a
 ## Work cards with Agent Zero
 
 - Open **Kanban settings** and select a scope. Choose the orchestrator profile and preset, and optionally choose defaults for separate workers. **Inherit** follows Agent Zero’s scoped model settings when the chat has no explicit preset. Project settings can override the global defaults.
-- Open **Orchestrator** to return to this board’s chat. Open a card and choose **Work in chat** to draft its brief there. Press **Send** when you're ready. The `welcome-kanban` skill lets the orchestrator read, create, edit, and move cards using that conversation’s project.
-- Expand **Separate worker** on a card to run it immediately or schedule a single start using the time shown in your browser. A card can override the board’s worker profile. Each separate run gets a fresh conversation with the card and its project. Workers use Agent Zero’s normal project workspace and access settings.
+- Open **Orchestrator** to return to this board’s chat. Open a card and choose **Start in chat** under **Start work** to draft its brief there. Press **Send** when you're ready. The `welcome-kanban` skill lets the orchestrator read, create, edit, and move cards using that conversation’s project.
+- When separate workers are enabled, choose **Run as worker** to start a card immediately, or **Schedule a worker** for a single start using the time zone shown in your browser. A card can override the board’s worker profile. Each separate run gets a fresh conversation with the card and its project. Workers use Agent Zero’s normal project workspace and access settings.
 - A scheduled worker reads the current card and effective profile at start time. The card shows the scheduler’s status and links to the worker chat when it exists. Use **Cancel schedule** to clear an upcoming run. Moving a card only changes its list. The agent can explicitly move it to Done, Review, or Blocked as part of its handoff.
 
 ## Share Markdown with another agent

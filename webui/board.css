@@ -267,7 +267,6 @@
   padding: 0;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  interpolate-size: allow-keywords;
   border: 1px solid color-mix(in srgb, var(--color-border) 68%, transparent);
   border-radius: 0.6rem;
   color: var(--color-text);
@@ -441,42 +440,19 @@
 .wkb-card-work {
   display: grid;
   gap: 0.6rem;
-  padding-top: 0.75rem;
+  padding-top: 0.9rem;
   border-top: 1px solid var(--wkb-edge);
 }
-
-.wkb-card-work-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.4rem 0.6rem;
-}
-
-.wkb-card-work summary {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  width: fit-content;
-  font-size: 0.82rem;
-  font-weight: 600;
-  list-style: none;
-  cursor: pointer;
-}
-.wkb-card-work summary::-webkit-details-marker { display: none; }
-.wkb-card-work summary::before {
-  content: "";
-  width: 0.4rem;
-  height: 0.4rem;
-  margin-inline: 0.15rem 0.2rem;
-  border: solid var(--wkb-muted);
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(-45deg);
-}
-.wkb-card-work details[open] > summary::before { transform: translateY(-0.1rem) rotate(45deg); }
-
-.wkb-card-work summary .wkb-job { margin-inline-start: 0.25rem; }
-.wkb-worker-fields { display: grid; gap: 0.65rem; margin-top: 0.6rem; }
-.wkb-worker-fields small { color: var(--wkb-muted); padding-block: 0.5rem; }
+.wkb-card-work-header { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+.wkb-card-work h4 { margin: 0; font-size: 0.86rem; font-weight: 680; }
+.wkb-card-work-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.wkb-copy-brief { margin-inline-start: auto; color: var(--wkb-muted); }
+.wkb-hint { color: var(--wkb-muted); font-size: 0.76rem; line-height: 1.4; }
+.wkb-worker-fields { display: grid; gap: 0.75rem; margin-top: 0.15rem; }
+.wkb-dialog > form .wkb-worker-fields label[for] { display: block; }
+.wkb-worker-fields small { font-weight: 400; margin-inline-start: 0.3rem; }
+.wkb-schedule { display: flex; gap: 0.4rem; margin-top: 0.35rem; }
+.wkb-schedule input { flex: 1; }
 
 /* Motion: dialogs rise in, cards and lists glide between places through View Transitions. */
 @media (prefers-reduced-motion: no-preference) {
@@ -531,14 +507,6 @@
   }
   .wkb-dialog[open]::backdrop { opacity: 1; }
   @starting-style { .wkb-dialog[open]::backdrop { opacity: 0; } }
-
-  .wkb-card-work summary::before { transition: transform 0.2s ease; }
-  .wkb-card-work details::details-content {
-    block-size: 0;
-    overflow: clip;
-    transition: block-size 0.26s cubic-bezier(0.2, 0.9, 0.25, 1), content-visibility 0.26s allow-discrete;
-  }
-  .wkb-card-work details[open]::details-content { block-size: auto; }
 }
 
 ::view-transition-group(.wkb-move) {

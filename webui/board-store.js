@@ -255,8 +255,6 @@ export const store = createStore("welcomeKanban", {
       : { title: "", body: "", assignee: "", profile: "", priority: 0, status: initialStatus, attachments: [] };
     this.pendingAttachments = [];
     this.scheduledTime = "";
-    const workerPanel = dialog.querySelector(".wkb-card-work details");
-    if (workerPanel) workerPanel.open = false;
     dialog.returnValue = "";
     dialog.showModal();
   },
